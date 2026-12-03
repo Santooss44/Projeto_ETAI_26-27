@@ -1,0 +1,29 @@
+project:
+  name: ETAI-2026-27
+  random_seed: 42
+
+data:
+  train: data/raw/train.csv
+  test: data/raw/test.csv
+  customers: data/raw/clientes.csv
+  sample_submission: data/raw/sample_submission.csv
+
+columns:
+  id: ID
+  customer_id: customer_id
+  date: purchase_date
+  classification_target: repeat_purchase_90d
+  regression_target: spend_next_90d
+
+validation:
+  strategy: temporal
+  horizon_days: 90
+  gap_days: 90
+  n_splits: 4
+
+classification:
+  threshold: 0.5
+
+paths:
+  models: models/
+  outputs: outputs/
