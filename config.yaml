@@ -43,7 +43,9 @@ validation:
   strategy: temporal
   horizon_days: 90
   gap_days: 90
-  n_splits: 4
+  n_splits: 4  # EDA 11, 14: last block reserved for internal evaluation
+  cv_n_splits: 3  # EDA 14: development folds
+  extras_columns: [customer_id, purchase_date]
 
 classification:
   threshold: 0.5
