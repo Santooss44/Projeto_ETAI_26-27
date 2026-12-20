@@ -1,0 +1,287 @@
+"""
+Cleaning and preprocessing. Every function comes from the course pipeline (course_helpers.py,
+week 13); project-specific adaptations are marked "Project change".
+"""
+import numpy as np
+import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import IsolationForest, RandomForestRegressor
+from sklearn.experimental import enable_iterative_imputer  # noqa: F401  (makes IterativeImputer importable)
+from sklearn.impute import IterativeImputer, KNNImputer, SimpleImputer
+from sklearn.neighbors import LocalOutlierFactor
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import (
+    OneHotEncoder, OrdinalEncoder, TargetEncoder, StandardScaler, MinMaxScaler, RobustScaler,
+)
+
+
+def _rule_bound(df: pd.DataFrame, bound, slack: float = 0.0):
+    """
+    Project change: a rule bound is a number or the name of another column, compared row by
+    row (e.g. spend_365d can't exceed prior_total_spend). A column bound is widened by `slack`
+    (negative for a lower bound), so rounding in the stored amounts is not a violation. Where
+    that column is missing, there is no bound.
+    """
+    return pd.to_numeric(df[bound], errors="coerce") + slack if isinstance(bound, str) else bound
+
+
+def flag_invalid_values(df: pd.DataFrame, rules: dict, tolerance: float = 0.0) -> pd.DataFrame:
+    """
+    Applies optional minimum, maximum, column lower-bound and explicit invalid-value rules.
+    Column references use `tolerance`; violations and invalid numeric representations become
+    NaN in place. Returns the number of violations per column.
+    """
+    report_rows = []
+    for column, bounds in rules.items():
+        if column not in df.columns:
+            continue
+        original = df[column]
+        numeric = pd.to_numeric(original, errors="coerce")
+        violations = original.notna() & ~np.isfinite(numeric)
+        for key, operator, slack in [
+            ("min", "lower", 0.0),
+            ("max", "upper", 0.0),
+            ("min_column", "lower", -tolerance),
+        ]:
+            if key not in bounds:
+                continue
+            bound = bounds[key]
+            if isinstance(bound, str):
+                if bound not in df.columns:
+                    raise ValueError(f"Missing rule reference: {bound}")
+                slack = -tolerance if operator == "lower" else tolerance
+            limit = _rule_bound(df, bound, slack)
+            outside = numeric < limit if operator == "lower" else numeric > limit
+            violations |= numeric.notna() & outside
+        violations |= numeric.isin(bounds.get("invalid_values", []))
+        report_rows.append({"column": column, "rule": bounds, "violations": int(violations.sum())})
+        df[column] = numeric.mask(violations)
+    return pd.DataFrame(report_rows)
+
+
+def _canonicalize_categories(df: pd.DataFrame, columns_and_maps: dict, placeholder_tokens: set) -> pd.DataFrame:
+    out = df.copy()
+    for col, mapping in columns_and_maps.items():
+        if col not in out.columns:
+            continue
+        cleaned = out[col].astype("string").str.strip()
+        lowered = cleaned.str.lower()
+        out[col] = lowered.map(mapping).fillna(cleaned)
+        out.loc[lowered.isin({str(token).strip().lower() for token in placeholder_tokens}), col] = np.nan
+        out[col] = out[col].astype(object).where(out[col].notna(), np.nan)
+    return out
+
+
+
+def recover_historical_mean(df: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Project change (EDA 5.4.1): recover invalid or absent means using valid components."""
+    out = df.copy()
+    required = ["prior_purchase_count", "prior_total_spend", "prior_mean_purchase_value",
+                "prior_min_purchase_value", "prior_max_purchase_value"]
+    if not all(column in out.columns for column in required):
+        raise ValueError("Missing columns required to recover historical mean")
+    count, total, mean, minimum, maximum = [
+        pd.to_numeric(out[column], errors="coerce") for column in required
+    ]
+    tolerance = config["bound_tolerance"]
+    valid = (count > 0) & np.isfinite(count) & (count % 1 == 0) & np.isfinite(total) & (total >= 0)
+    expected = total / count.where(valid)
+    consistent = (minimum.isna() | (expected >= minimum - tolerance)) & (
+        maximum.isna() | (expected <= maximum + tolerance))
+    bad = mean.notna() & (
+        ~np.isfinite(mean) | (mean < 0) | mean.isin(config["invalid_values"])
+        | (valid & ~np.isclose(mean, expected, rtol=config["relative_tolerance"],
+                               atol=config["absolute_tolerance"]))
+        | (minimum.notna() & (mean < minimum - tolerance))
+        | (maximum.notna() & (mean > maximum + tolerance))
+    )
+    out["prior_mean_purchase_value"] = mean.mask(bad)
+    recoverable = (mean.isna() | bad) & valid & consistent
+    out.loc[recoverable, "prior_mean_purchase_value"] = expected[recoverable]
+    return out
+
+
+def clean_dataset(df: pd.DataFrame, diagnostics_config: dict) -> pd.DataFrame:
+    """
+    Applies the cleaning rules in `diagnostics_config`: placeholder tokens and domain-rule
+    violations become NaN, category spellings are canonicalized and redundant columns are
+    dropped. Row-preserving and target-agnostic, so it runs unchanged on data to predict.
+    """
+    out = df.copy()
+    placeholder_tokens = set(diagnostics_config.get("placeholder_tokens", []))
+
+    for col in diagnostics_config.get("numeric_text_columns", []):
+        if col in out.columns:
+            out[col] = pd.to_numeric(out[col].replace(list(placeholder_tokens), np.nan), errors="coerce")
+
+    flag_invalid_values(out, diagnostics_config.get("validity_rules", {}),
+                        diagnostics_config.get("column_bound_tolerance", 0.0))   # project change: tolerance
+    if diagnostics_config.get("historical_mean", {}).get("enabled", False):
+        out = recover_historical_mean(out, diagnostics_config["historical_mean"])
+    out = _canonicalize_categories(out, diagnostics_config.get("canonical_categories", {}), placeholder_tokens)
+
+    columns_to_drop = [c for c in diagnostics_config.get("redundant_columns", []) if c in out.columns]
+    return out.drop(columns=columns_to_drop)
+
+
+def drop_duplicate_rows(df: pd.DataFrame, id_column: str = None) -> pd.DataFrame:
+    """
+    Training data only, before `split_dev_test`: drops exact duplicate rows and repeated ids
+    (keeping the first). Never call it on data to predict: every row needs a prediction.
+    """
+    out = df.drop_duplicates()
+    if id_column and id_column in out.columns:
+        out = out.drop_duplicates(subset=id_column, keep="first")
+    return out
+
+
+def drop_empty_rows(df: pd.DataFrame, keep_columns: list) -> pd.DataFrame:
+    """
+    Project change. Training data only, like `drop_duplicate_rows`: drops rows with no value
+    outside `keep_columns` (identifiers and targets), which describe no purchase. Never call it
+    on data to predict: every row needs a prediction.
+    """
+    other = [c for c in df.columns if c not in keep_columns]
+    return df[df[other].notna().any(axis=1)]
+
+
+def add_missingness_indicators(df: pd.DataFrame, mnar_indicator_sources: list) -> pd.DataFrame:
+    """Adds a `<col>_was_missing` flag for each listed column, before it is imputed."""
+    out = df.copy()
+    for col in mnar_indicator_sources:
+        if col in out.columns:
+            out[f"{col}_was_missing"] = out[col].isna().astype(int)
+    return out
+
+
+def split_features_target(df: pd.DataFrame, data_config: dict, mnar_indicator_sources: list):
+    """
+    Returns (X, y, extras). `extras` holds the columns kept out of the features but needed
+    later (`extras_columns` in the config, e.g. the customer and the date for the temporal
+    folds). On label-free data `y` is None.
+
+    Project change: the course version named COMPAS's columns (race, score_text) here; the
+    columns now come from the config, as week 9 asks.
+    """
+    target = data_config["target"]
+    drop_columns = data_config.get("drop_columns", [])
+
+    protected = {target, "repeat_purchase_90d", "spend_next_90d", "ID", "customer_id", "purchase_date"}
+    if protected.intersection(mnar_indicator_sources):
+        raise ValueError("Missingness indicators cannot be built from targets or identifiers/dates")
+    df = add_missingness_indicators(df, mnar_indicator_sources)
+    y = df[target] if target in df.columns else None
+
+    extras_cols = [c for c in data_config.get("extras_columns", []) if c in df.columns]
+    extras = df[extras_cols].copy() if extras_cols else None
+
+    always_drop = set(drop_columns) | protected | set(extras_cols)
+    feature_cols = [c for c in df.columns if c not in always_drop]
+    return df[feature_cols], y, extras
+
+
+_SCALERS = {"none": "passthrough", "standard": StandardScaler, "minmax": MinMaxScaler, "robust": RobustScaler}
+
+
+def _count_encoder():
+    from category_encoders import CountEncoder
+    return CountEncoder(handle_unknown=0, handle_missing=0)
+
+
+# Target encoding is intentionally not enabled in the baseline; temporal suitability must be assessed.
+_ENCODERS = {
+    "onehot": lambda seed: OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+    "ordinal": lambda seed: OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1),
+    "count": lambda seed: _count_encoder(),
+    "target": lambda seed: TargetEncoder(target_type="auto", cv=5, random_state=seed),
+}
+
+
+# Numeric imputers. "iterative" is MICE with one completed dataset; "random_forest" is the
+# missForest idea (each column predicted from the others by a random forest). Both learn only
+# from the feature columns, never from the target, so they also run on data to predict.
+_NUMERIC_IMPUTERS = {
+    "median": lambda cfg, seed: SimpleImputer(strategy="median", keep_empty_features=True),
+    "mean": lambda cfg, seed: SimpleImputer(strategy="mean", keep_empty_features=True),
+    "knn": lambda cfg, seed: KNNImputer(n_neighbors=cfg.get("n_neighbors", 5), keep_empty_features=True),
+    "iterative": lambda cfg, seed: IterativeImputer(max_iter=cfg.get("max_iter", 10), random_state=seed, keep_empty_features=True),
+    "random_forest": lambda cfg, seed: IterativeImputer(
+        estimator=RandomForestRegressor(n_estimators=cfg.get("n_estimators", 50), min_samples_leaf=5,
+                                        random_state=seed, n_jobs=-1),
+        max_iter=cfg.get("max_iter", 10), random_state=seed, keep_empty_features=True),
+}
+
+
+def build_preprocessor(preprocessing_config: dict) -> ColumnTransformer:
+    """
+    Builds the unfitted ColumnTransformer described by `preprocessing_config`: scaling and
+    imputation for numeric columns (scaled first, so distance-based imputers compare columns
+    on one scale; scalers ignore NaN when fitting), imputation and encoding for categorical
+    ones, and the missingness flags passed through. Every encoder tolerates unseen categories.
+    """
+    imputation = preprocessing_config.get("imputation", {})
+    scaler_factory = _SCALERS[preprocessing_config["scaler"]]
+    scaler = scaler_factory() if callable(scaler_factory) else scaler_factory
+    encoder = _ENCODERS[preprocessing_config["encoder"]](preprocessing_config.get("random_state"))
+    numeric_strategy = imputation.get("numeric_strategy", "median")
+    if numeric_strategy not in _NUMERIC_IMPUTERS:
+        raise ValueError(f"Unknown numeric_strategy: {numeric_strategy}. Options: {list(_NUMERIC_IMPUTERS)}")
+
+    numeric_pipeline = Pipeline([
+        ("scale", scaler),
+        ("impute", _NUMERIC_IMPUTERS[numeric_strategy](imputation, preprocessing_config.get("random_state"))),
+    ])
+    categorical_pipeline = Pipeline([
+        ("impute", SimpleImputer(strategy=imputation.get("categorical_strategy", "most_frequent"), keep_empty_features=True)),
+        ("encode", encoder),
+    ])
+    indicator_cols = [f"{c}_was_missing" for c in preprocessing_config.get("mnar_indicator_sources", [])]
+
+    return ColumnTransformer([
+        ("numeric", numeric_pipeline, preprocessing_config["numeric_features"]),
+        ("categorical", categorical_pipeline, preprocessing_config["categorical_features"]),
+        ("indicators", "passthrough", indicator_cols),
+    ])
+
+
+class AnomalyScore(TransformerMixin, BaseEstimator):
+    """
+    Appends one column, `anomaly_score`, to the preprocessed features: how unusual each row is
+    compared with the training rows (higher = more unusual). `method` is "isolation_forest"
+    (the score is the theory's s(x), about 0.5 for ordinary rows and close to 1 for anomalies)
+    or "lof" (the Local Outlier Factor, about 1 for ordinary rows; `n_neighbors` should be
+    larger than the largest group of identical rows). The detector is fitted on the training
+    rows only and then scores any rows, so it runs unchanged in CV and on data to predict.
+    """
+
+    def __init__(self, method: str = "isolation_forest", n_neighbors: int = 20, random_state=None):
+        self.method = method
+        self.n_neighbors = n_neighbors
+        self.random_state = random_state
+
+    def fit(self, X, y=None):
+        if self.method == "isolation_forest":
+            self.detector_ = IsolationForest(random_state=self.random_state)
+        elif self.method == "lof":
+            self.detector_ = LocalOutlierFactor(n_neighbors=self.n_neighbors, novelty=True)
+        else:
+            raise ValueError(f"Unknown anomaly method: {self.method}. Options: isolation_forest, lof")
+        self.detector_.fit(X)
+        self.n_features_in_ = np.asarray(X).shape[1]
+        return self
+
+    def fit_transform(self, X, y=None):
+        """Fits on X and scores it. LOF scores its own training rows without counting each row as its own neighbour."""
+        self.fit(X)
+        if self.method == "lof":
+            return np.column_stack([X, -self.detector_.negative_outlier_factor_])
+        return self.transform(X)
+
+    def transform(self, X):
+        return np.column_stack([X, -self.detector_.score_samples(X)])
+
+    def get_feature_names_out(self, input_features=None):
+        if input_features is None:
+            input_features = [f"x{i}" for i in range(self.n_features_in_)]
+        return np.append(np.asarray(input_features, dtype=object), "anomaly_score")

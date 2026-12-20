@@ -13,6 +13,7 @@ scikit-learn = "*"
 ipykernel = "*"
 pyyaml = "*"
 joblib = "*"
+category-encoders = "*"
 
 [dev-packages]
 

@@ -15,6 +15,30 @@ columns:
   classification_target: repeat_purchase_90d
   regression_target: spend_next_90d
 
+# Cleaning rules, applied by clean_dataset() in the same way to the training data and to the
+# data to predict. Each rule refers to the notebook section (01_data_exploration) that supports it.
+diagnostics:
+  id_column: "ID"
+  # Identifiers and targets: a training row with no other value describes no purchase (5.1)
+  non_feature_columns: ["ID", "customer_id", "repeat_purchase_90d", "spend_next_90d"]
+  # No categorical placeholder tokens or spelling variants were identified in EDA 5.6.
+  placeholder_tokens: []
+  column_bound_tolerance: 0.01
+  validity_rules:
+    days_since_previous_purchase: {min: 0}                 # 5.3.1
+    prior_mean_gap_days: {min: 0}                          # 5.3.1
+    prior_max_purchase_value: {max: prior_total_spend}     # 5.4
+    spend_365d: {min: 0, max: prior_total_spend, min_column: spend_180d, invalid_values: [1000000000]}  # 5.3, 5.4
+  canonical_categories: {}                                 # 5.6
+  # 5.4.1: recover the mean when possible; evaluate its redundancy in model selection.
+  historical_mean:
+    enabled: true
+    bound_tolerance: 0.01
+    relative_tolerance: 0.001
+    absolute_tolerance: 0.00000001
+    invalid_values: [1000000000]
+  redundant_columns: []
+
 validation:
   strategy: temporal
   horizon_days: 90
@@ -27,3 +51,68 @@ classification:
 paths:
   models: models/
   outputs: outputs/
+
+# Initial baseline only: compare alternatives inside temporal training folds.
+model_data:
+  classification:
+    target: repeat_purchase_90d
+    drop_columns: [ID, customer_id, purchase_date, spend_next_90d]
+    extras_columns: [ID, customer_id, purchase_date]
+  regression:
+    target: spend_next_90d
+    drop_columns: [ID, customer_id, purchase_date, repeat_purchase_90d]
+    extras_columns: [ID, customer_id, purchase_date]
+
+preprocessing:
+  random_state: 42
+  scaler: standard
+  encoder: onehot
+  imputation:
+    numeric_strategy: median
+    categorical_strategy: most_frequent
+  numeric_features:
+    - Total a Pagar
+    - Total Bruto
+    - Total Liquido
+    - Total Imp_
+    - Total Portes
+    - Total Desc_ Global
+    - Total Desc_ Linha
+    - Custo
+    - N_ Detalhes
+    - invoice_count_current_purchase
+    - days_since_previous_purchase
+    - customer_tenure_days
+    - prior_purchase_count
+    - prior_total_spend
+    - prior_mean_purchase_value
+    - prior_std_purchase_value
+    - prior_min_purchase_value
+    - prior_max_purchase_value
+    - prior_mean_gap_days
+    - prior_std_gap_days
+    - purchase_count_30d
+    - spend_30d
+    - purchase_count_90d
+    - spend_90d
+    - purchase_count_180d
+    - spend_180d
+    - purchase_count_365d
+    - spend_365d
+    - random_noise
+  categorical_features:
+    - payment_type
+    - salesperson
+    - commercial_zone
+    - transport_method
+    - warehouse
+    - document_series
+  mnar_indicator_sources:
+    - days_since_previous_purchase
+    - prior_mean_gap_days
+    - prior_std_gap_days
+    - prior_mean_purchase_value
+    - prior_std_purchase_value
+    - prior_min_purchase_value
+    - prior_max_purchase_value
+    - spend_365d
