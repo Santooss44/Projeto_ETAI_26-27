@@ -19,7 +19,7 @@ def add_features(df, customers, config):
     dates = pd.to_datetime(df[columns["date"]])
     df["purchase_year"] = dates.dt.year
     df["purchase_month"] = dates.dt.month
-    df["purchase_weekday"] = dates.dt.weekday
+    df["purchase_weekday"] = dates.dt.day_of_week
 
     # Current purchase compared with itself and with the customer's own history
     df["discount_rate"] = (df["Total Desc_ Linha"] + df["Total Desc_ Global"]) / df["Total Bruto"]

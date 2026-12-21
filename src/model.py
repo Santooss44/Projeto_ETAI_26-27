@@ -82,9 +82,11 @@ class VoteSelector(SelectorMixin, BaseEstimator):
             reference = importance.mean() if self.noise_index is None else importance[self.noise_index]
             votes += importance > reference
         self.votes_ = votes
-        self.support_ = self.votes_ >= self.min_votes
+        eligible = votes.copy()
         if self.noise_index is not None:
-            self.support_[self.noise_index] = False
+            eligible[self.noise_index] = -1  # the ruler is never kept
+        # If no feature reaches min_votes (small training sets), the most voted ones are kept
+        self.support_ = eligible >= min(self.min_votes, eligible.max())
         return self
 
     def _get_support_mask(self):

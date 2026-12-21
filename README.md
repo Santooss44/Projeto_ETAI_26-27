@@ -22,6 +22,8 @@ A regressão só é aplicada às compras que o classificador prevê como regress
 | `notebooks/03_tuning.ipynb` | Seleção de variáveis, afinação dos sete algoritmos de classificação e limiar de decisão |
 | `notebooks/04_regression.ipynb` | Regressão do gasto: alvo, escala do alvo, cinco algoritmos, seleção, afinação, modelo final e coerência com a classificação |
 | `notebooks/05_explainability.ipynb` | SHAP e LIME dos dois modelos, erros por tipo de cliente e calibração |
+| `notebooks/06_final_evaluation.ipynb` | Avaliação final no último período, reservado durante a afinação |
+| `tests/` | Testes unitários (limpeza, validação temporal, variáveis, histórico da interface e previsões) |
 | `src/` | Código da solução (limpeza, variáveis, pré-processamento, modelos, validação, afinação, explicabilidade) |
 | `main.py` | Treino dos dois modelos finais, dos dados originais aos modelos gravados |
 | `predict.py` | Previsão em lote (por omissão, `test.csv`) |
@@ -79,6 +81,8 @@ python client.py examples/new_customer.json
 2. `python predict.py` carrega os modelos gravados, sem voltar a treinar, e prevê `test.csv`. Escreve a submissão do Kaggle em `outputs/submission.csv` (`ID`, `repeat_purchase_90d`) e o gasto das compras com regresso previsto em `outputs/regression_predictions.csv` (`ID`, `repeat_purchase_90d`, `spend_next_90d`). Pode receber outro ficheiro com as colunas de `test.csv`: `python predict.py compras.csv`.
 3. `python client.py` é a interface para uma compra nova. Recebe os dados da própria compra (cliente, data, valores, pagamento, transporte, armazém, vendedor), num ficheiro JSON como os de `examples/` ou, sem argumento, perguntados no terminal. O histórico do cliente nessa data é calculado a partir das suas compras anteriores no treino; um cliente sem compras anteriores é tratado como cliente novo. A interface devolve a probabilidade de regresso, a decisão e o gasto previsto nos 90 dias seguintes.
 
+Os testes correm com `python -m unittest discover -s tests`.
+
 Os notebooks documentam as experiências que levaram às escolhas finais. Correm por ordem, com o mesmo ambiente; os notebooks 03 e 04 demoram cerca de 8 minutos cada. O `main.py` demora cerca de 2 minutos.
 
 ### Solução final
@@ -87,6 +91,8 @@ Os notebooks documentam as experiências que levaram às escolhas finais. Correm
 |---|---|---|
 | Classificação | XGBoost afinado com o Optuna, limiar de decisão 0,40 | AUC 0,791; F1 0,755 |
 | Regressão | Regressão linear sobre o gasto do último ano (`spend_365d`), corrigida por um Gradient Boosting afinado com o Optuna e treinado com os erros da reta | RMSE 1 934 €; MAE 1 228 €; R² 0,440 |
+
+No último período, reservado durante a afinação (notebook 06): AUC 0,811 e F1 0,785 na classificação; RMSE 2 246 €, MAE 1 225 € e R² 0,523 na regressão. No Kaggle (score público), F1 0,804.
 
 ### Convenções de desenvolvimento
 
