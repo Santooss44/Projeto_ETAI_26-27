@@ -14,6 +14,29 @@ columns:
   date: purchase_date
   classification_target: repeat_purchase_90d
   regression_target: spend_next_90d
+  noise: random_noise
+
+# Data cleaning (DECISIONS.md, decisions 8 and 11)
+cleaning:
+  placeholder_value: 1000000000
+  recovered_flag: spend_recovered
+
+# Customer variables kept for feature engineering (decision 14)
+customers:
+  kept_columns: [customer_since_year, country_or_region, commercial_region]
+
+# Columns never used as features (decisions 1, 2, 3, 12 and 13)
+features:
+  excluded: [ID, customer_id, purchase_date, document_series, commercial_zone, spend_recovered]
+  # Decision 17: history totals replaced by yearly rates; ratios and customer table added
+  replaced: [prior_purchase_count, prior_total_spend, customer_tenure_days]
+  added_numeric: [purchases_per_year, spend_per_year, discount_rate, margin_rate,
+                  value_vs_customer_mean, gap_vs_customer_mean, customer_since_year, years_as_customer]
+  added_categorical: [country_or_region, commercial_region]
+
+# Preprocessing inside the pipeline (decision 15)
+preprocessing:
+  min_category_count: 30
 
 validation:
   strategy: temporal
@@ -24,6 +47,126 @@ validation:
 classification:
   threshold: 0.5
 
+# Learned step between preprocessing and the model (week 8): keeps the features that at least
+# min_votes of three models (random forest, gradient boosting, L1 logistic regression) choose.
+feature_selection:
+  min_votes: 2
+  search_space:                                     # tuned together with each model; 0 keeps every feature
+    select__min_votes: {type: int, low: 0, high: 3}
+
+# Hyperparameter tuning with Optuna (week 5), on the temporal folds, maximising the ROC-AUC
+tuning:
+  n_trials: 30
+  metric: roc_auc
+  # Fixed settings of each algorithm; the tuned ones are in search_spaces
+  models:
+    logistic_regression: {max_iter: 2000}
+    decision_tree: {}
+    random_forest: {n_estimators: 300, n_jobs: -1}
+    adaboost: {}
+    gradient_boosting: {}
+    hist_gradient_boosting: {}
+    xgboost: {n_jobs: -1}
+  # Keys are pipeline parameter names. Types: int / float (low, high, log) or categorical (choices).
+  search_spaces:
+    logistic_regression:
+      model__C: {type: float, low: 0.001, high: 10.0, log: true}
+      preprocess__categorical__encode__min_frequency: {type: int, low: 10, high: 100, log: true}
+    decision_tree:
+      model__max_depth: {type: int, low: 1, high: 20}
+      model__min_samples_leaf: {type: int, low: 1, high: 200, log: true}
+      model__criterion: {type: categorical, choices: ["gini", "entropy"]}
+    random_forest:
+      model__max_depth: {type: int, low: 2, high: 30}
+      model__min_samples_leaf: {type: int, low: 1, high: 200, log: true}
+      model__max_features: {type: categorical, choices: ["sqrt", 0.5, 1.0]}
+    adaboost:
+      model__estimator__max_depth: {type: int, low: 1, high: 8}
+      model__n_estimators: {type: int, low: 25, high: 400, log: true}
+      model__learning_rate: {type: float, low: 0.01, high: 1.0, log: true}
+    gradient_boosting:
+      model__n_estimators: {type: int, low: 25, high: 500, log: true}
+      model__learning_rate: {type: float, low: 0.01, high: 0.5, log: true}
+      model__max_depth: {type: int, low: 1, high: 6}
+      model__min_samples_leaf: {type: int, low: 1, high: 200, log: true}
+      model__subsample: {type: float, low: 0.5, high: 1.0}
+    hist_gradient_boosting:
+      model__max_iter: {type: int, low: 25, high: 500, log: true}
+      model__learning_rate: {type: float, low: 0.01, high: 0.5, log: true}
+      model__max_leaf_nodes: {type: int, low: 2, high: 63, log: true}
+      model__min_samples_leaf: {type: int, low: 5, high: 200, log: true}
+      model__l2_regularization: {type: float, low: 0.000001, high: 10.0, log: true}
+    xgboost:
+      model__n_estimators: {type: int, low: 50, high: 600, log: true}
+      model__learning_rate: {type: float, low: 0.01, high: 0.3, log: true}
+      model__max_depth: {type: int, low: 1, high: 8}
+      model__min_child_weight: {type: float, low: 1.0, high: 50.0, log: true}
+      model__subsample: {type: float, low: 0.5, high: 1.0}
+      model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
+      model__reg_lambda: {type: float, low: 0.01, high: 10.0, log: true}
+      model__reg_alpha: {type: float, low: 0.001, high: 10.0, log: true}
+      model__gamma: {type: float, low: 0.0, high: 5.0}
+
+# Regression of the spend in the next 90 days (notebook 04), trained on the customers who returned
+regression:
+  n_trials: 30
+  metric: neg_root_mean_squared_error             # tuning maximises minus the RMSE in euros
+  baseline_columns: [spend_365d]                 # the line that the final model corrects (notebook 04, section 7)
+  models:
+    ridge: {}
+    random_forest: {n_estimators: 300, n_jobs: -1}
+    gradient_boosting: {}
+    hist_gradient_boosting: {}
+    xgboost: {n_jobs: -1}
+  search_spaces:
+    ridge:
+      model__alpha: {type: float, low: 0.01, high: 1000.0, log: true}
+      preprocess__categorical__encode__min_frequency: {type: int, low: 10, high: 100, log: true}
+    random_forest:
+      model__max_depth: {type: int, low: 2, high: 30}
+      model__min_samples_leaf: {type: int, low: 1, high: 200, log: true}
+      model__max_features: {type: categorical, choices: ["sqrt", 0.5, 1.0]}
+    gradient_boosting:
+      model__n_estimators: {type: int, low: 25, high: 500, log: true}
+      model__learning_rate: {type: float, low: 0.01, high: 0.5, log: true}
+      model__max_depth: {type: int, low: 1, high: 6}
+      model__min_samples_leaf: {type: int, low: 1, high: 200, log: true}
+      model__subsample: {type: float, low: 0.5, high: 1.0}
+    hist_gradient_boosting:
+      model__max_iter: {type: int, low: 25, high: 500, log: true}
+      model__learning_rate: {type: float, low: 0.01, high: 0.5, log: true}
+      model__max_leaf_nodes: {type: int, low: 2, high: 63, log: true}
+      model__min_samples_leaf: {type: int, low: 5, high: 200, log: true}
+      model__l2_regularization: {type: float, low: 0.000001, high: 10.0, log: true}
+    xgboost:
+      model__n_estimators: {type: int, low: 50, high: 600, log: true}
+      model__learning_rate: {type: float, low: 0.01, high: 0.3, log: true}
+      model__max_depth: {type: int, low: 1, high: 8}
+      model__min_child_weight: {type: float, low: 1.0, high: 50.0, log: true}
+      model__subsample: {type: float, low: 0.5, high: 1.0}
+      model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
+      model__reg_lambda: {type: float, low: 0.01, high: 10.0, log: true}
+      model__reg_alpha: {type: float, low: 0.001, high: 10.0, log: true}
+      model__gamma: {type: float, low: 0.0, high: 5.0}
+
+# Final models, trained by main.py: algorithm and tuned hyperparameters (pipeline parameter names).
+# Classification: notebook 03 (highest validation AUC; threshold with the highest validation F1).
+# Regression: notebook 04.
+final:
+  classification:
+    algorithm: xgboost
+    threshold: 0.40
+    params: {model__n_estimators: 228, model__learning_rate: 0.0161, model__max_depth: 3,
+             model__min_child_weight: 4.1922, model__subsample: 0.728, model__colsample_bytree: 0.8926,
+             model__reg_lambda: 0.0397, model__reg_alpha: 0.114, model__gamma: 2.9621, select__min_votes: 0}
+  regression:
+    algorithm: gradient_boosting                  # fitted to the errors of the line on regression.baseline_columns
+    params: {correction__model__n_estimators: 36, correction__model__learning_rate: 0.0861,
+             correction__model__max_depth: 2, correction__model__min_samples_leaf: 147,
+             correction__model__subsample: 0.9405, correction__select__min_votes: 1}
+
 paths:
   models: models/
   outputs: outputs/
+  submission: submission.csv                      # Kaggle file written by predict.py
+  regression_predictions: regression_predictions.csv  # spend of the purchases predicted to return

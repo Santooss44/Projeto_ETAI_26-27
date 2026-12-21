@@ -13,6 +13,10 @@ scikit-learn = "*"
 ipykernel = "*"
 pyyaml = "*"
 joblib = "*"
+xgboost = "*"
+optuna = "*"
+shap = "*"
+lime = "*"
 
 [dev-packages]
 

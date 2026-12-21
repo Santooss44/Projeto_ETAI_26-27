@@ -1,91 +1,93 @@
 # Projeto_ETAI_26-27
-# Tópicos Exploratórios em Inteligência Artificial — 2026/27
+# Tópicos Exploratórios em Inteligência Artificial, 2026/27 (Grupo 24)
 
 ## Everything & Then Some, Ltd.
 
 ### Enquadramento do projeto
 
-O presente projeto tem como objetivo o desenvolvimento de uma solução de aprendizagem automática (Machine Learning) destinada à previsão do comportamento de compra dos clientes de uma empresa grossista.
+O projeto desenvolve uma solução de aprendizagem automática para prever o comportamento de compra dos clientes de uma empresa grossista. Para cada compra nova de um cliente, a solução responde a duas perguntas:
 
-A solução contempla dois problemas de modelação preditiva:
+- **Classificação:** o cliente volta a comprar nos 90 dias seguintes (`repeat_purchase_90d`)?
+- **Regressão:** se voltar, quanto gasta nesses 90 dias (`spend_next_90d`, em euros)?
 
-- **Classificação:** previsão da ocorrência de uma nova compra nos 90 dias subsequentes à transação atual.
-- **Regressão:** estimação do montante total que o cliente irá despender nesse período, caso volte a efetuar compras.
+A regressão só é aplicada às compras que o classificador prevê como regresso.
 
 ### Estrutura do projeto
 
 | Diretório ou ficheiro | Descrição |
 |---|---|
-| `data/raw/` | Conjuntos de dados originais |
-| `data/processed/` | Conjuntos de dados após tratamento |
-| `notebooks/` | Análise exploratória e experiências de modelação |
-| `src/` | Código-fonte da solução |
-| `models/` | Modelos treinados |
-| `outputs/` | Resultados e previsões |
-| `tests/` | Testes de validação do código |
-| `config.yaml` | Configuração centralizada do projeto |
-| `DECISIONS.md` | Registo das decisões metodológicas |
-| `requirements.txt` | Dependências do projeto |
-| `Pipfile` | Configuração do ambiente Pipenv |
-| `Pipfile.lock` | Versões das dependências |
+| `data/raw/` | Conjuntos de dados originais (não incluídos no repositório) |
+| `notebooks/01_data_exploration.ipynb` | Análise exploratória e decisões de limpeza |
+| `notebooks/02_classification.ipynb` | Validação temporal, modelos de base, verificações de fuga de informação, pré-processamento e feature engineering |
+| `notebooks/03_tuning.ipynb` | Seleção de variáveis, afinação dos sete algoritmos de classificação e limiar de decisão |
+| `notebooks/04_regression.ipynb` | Regressão do gasto: alvo, escala do alvo, cinco algoritmos, seleção, afinação, modelo final e coerência com a classificação |
+| `notebooks/05_explainability.ipynb` | SHAP e LIME dos dois modelos, erros por tipo de cliente e calibração |
+| `src/` | Código da solução (limpeza, variáveis, pré-processamento, modelos, validação, afinação, explicabilidade) |
+| `main.py` | Treino dos dois modelos finais, dos dados originais aos modelos gravados |
+| `predict.py` | Previsão em lote (por omissão, `test.csv`) |
+| `client.py` | Interface de cliente: previsão para uma compra nova |
+| `examples/` | Duas compras de exemplo para a interface (cliente existente e cliente novo) |
+| `models/` | Modelos treinados, criados pelo `main.py` |
+| `outputs/` | Previsões, criadas pelo `predict.py` |
+| `config.yaml` | Todas as escolhas que podem mudar sem alterar o código |
+| `DECISIONS.md` | Registo das decisões metodológicas e da respetiva evidência |
+| `requirements.txt`, `Pipfile` | Dependências do projeto |
 
-### Configuração do ambiente
+### Instalação
 
-O projeto está a ser desenvolvido em Python 3.12.
+O projeto foi desenvolvido em Python 3.12. Os comandos seguintes correm na pasta do projeto, depois de clonar o repositório.
 
-Após clonar o repositório, deverão ser instaladas as dependências através de um dos seguintes métodos:
+**Mac (Terminal)**
 
-**Opção 1 — Pipenv**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
 
-`pipenv sync`
+**Windows (PowerShell)**
 
-**Opção 2 — Ambiente virtual Python**
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
 
-`python -m pip install -r requirements.txt`
+No Windows, se o PowerShell bloquear a ativação, pode correr-se antes `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, ou usar a Linha de Comandos com `.venv\Scripts\activate.bat`.
 
-### Conjuntos de dados
+### Dados
 
-Por motivos de organização e separação entre código e dados, os ficheiros CSV originais não são armazenados no repositório.
-
-Cada elemento deverá criar, se necessário, o diretório `data/raw/` e colocar nele os quatro ficheiros disponibilizados no âmbito da unidade curricular:
+Os quatro ficheiros fornecidos na unidade curricular são colocados em `data/raw/`, sem alterações:
 
 - `train.csv`
 - `test.csv`
 - `clientes.csv`
 - `sample_submission.csv`
 
-Os ficheiros originais não deverão ser modificados diretamente.
+### Como correr
 
-### Estado atual do projeto
+Com o ambiente ativado, na pasta do projeto (os comandos são iguais em Mac e Windows):
 
-- [x] Configuração do ambiente de desenvolvimento
-- [x] Criação da estrutura do projeto
-- [x] Configuração das dependências
-- [x] Configuração centralizada do projeto
-- [x] Carregamento dos conjuntos de dados
-- [x] Caracterização dimensional dos conjuntos de dados
-- [x] Inspeção inicial dos dados
-- [x] Identificação e caracterização das variáveis
-- [ ] Caracterização semântica das variáveis
-- [ ] Avaliação da qualidade dos dados
-- [ ] Análise estatística descritiva
-- [ ] Análise das variáveis-alvo
-- [ ] Análise temporal
-- [ ] Limpeza e pré-processamento dos dados
-- [ ] Criação e seleção de variáveis
-- [ ] Desenvolvimento do modelo de classificação
-- [ ] Desenvolvimento do modelo de regressão
-- [ ] Otimização dos modelos
-- [ ] Explicabilidade dos modelos
-- [ ] Integração e disponibilização da solução
-- [ ] Submissão final na plataforma Kaggle
+```bash
+python main.py
+python predict.py
+python client.py examples/returning_customer.json
+python client.py examples/new_customer.json
+```
 
-### Próxima etapa
+1. `python main.py` limpa os dados de treino, treina o classificador e o modelo do gasto com as escolhas da secção `final` do `config.yaml` e grava-os em `models/`.
+2. `python predict.py` carrega os modelos gravados, sem voltar a treinar, e prevê `test.csv`. Escreve a submissão do Kaggle em `outputs/submission.csv` (`ID`, `repeat_purchase_90d`) e o gasto das compras com regresso previsto em `outputs/regression_predictions.csv` (`ID`, `repeat_purchase_90d`, `spend_next_90d`). Pode receber outro ficheiro com as colunas de `test.csv`: `python predict.py compras.csv`.
+3. `python client.py` é a interface para uma compra nova. Recebe os dados da própria compra (cliente, data, valores, pagamento, transporte, armazém, vendedor), num ficheiro JSON como os de `examples/` ou, sem argumento, perguntados no terminal. O histórico do cliente nessa data é calculado a partir das suas compras anteriores no treino; um cliente sem compras anteriores é tratado como cliente novo. A interface devolve a probabilidade de regresso, a decisão e o gasto previsto nos 90 dias seguintes.
 
-Prosseguir com a secção 4 — Caracterização semântica das variáveis, no notebook `notebooks/01_data_exploration.ipynb`.
+Os notebooks documentam as experiências que levaram às escolhas finais. Correm por ordem, com o mesmo ambiente; os notebooks 03 e 04 demoram cerca de 8 minutos cada. O `main.py` demora cerca de 2 minutos.
+
+### Solução final
+
+| Tarefa | Modelo | Validação temporal (4 folds, intervalo de 90 dias) |
+|---|---|---|
+| Classificação | XGBoost afinado com o Optuna, limiar de decisão 0,40 | AUC 0,791; F1 0,755 |
+| Regressão | Regressão linear sobre o gasto do último ano (`spend_365d`), corrigida por um Gradient Boosting afinado com o Optuna e treinado com os erros da reta | RMSE 1 934 €; MAE 1 228 €; R² 0,440 |
 
 ### Convenções de desenvolvimento
 
-A documentação, os apontamentos metodológicos e a interpretação dos resultados deverão ser redigidos em português de Portugal, com linguagem académica.
-
-Os nomes dos ficheiros, das variáveis, das funções e os comentários técnicos do código deverão ser mantidos em inglês.
+A documentação, os apontamentos metodológicos e a interpretação dos resultados são redigidos em português de Portugal, com linguagem académica. Os nomes dos ficheiros, das variáveis, das funções e os comentários técnicos do código são mantidos em inglês.

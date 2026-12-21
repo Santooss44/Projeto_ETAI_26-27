@@ -1,0 +1,18 @@
+{
+  "customer_id": 519184,
+  "purchase_date": "2025-02-20",
+  "Total a Pagar": 175.36,
+  "Total Bruto": 349.23,
+  "Total Liquido": 142.57,
+  "Total Imp_": 32.79,
+  "Total Portes": 0.0,
+  "Total Desc_ Global": 0.0,
+  "Total Desc_ Linha": 206.66,
+  "Custo": 18.17,
+  "N_ Detalhes": 13,
+  "invoice_count_current_purchase": 1,
+  "payment_type": "Maybe Tomorrow Payment 12",
+  "salesperson": "VLOOKUP Master 1",
+  "transport_method": "Maybe Tomorrow Delivery 80",
+  "warehouse": "Final Excel Warehouse 1"
+}
