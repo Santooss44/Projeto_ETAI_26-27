@@ -1,5 +1,5 @@
 """
-Hyperparameter tuning with Optuna (week 5). Every candidate is scored by cross-validation of the
+Hyperparameter tuning with Optuna. Every candidate is scored by cross-validation of the
 whole pipeline on the temporal folds. The best trial's score is the maximum of many noisy scores,
 so it is optimistic.
 """

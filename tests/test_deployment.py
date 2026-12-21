@@ -5,8 +5,9 @@ import pandas as pd
 
 from predict import predict
 from src.data import load_config
-from src.features import add_features
+from src.features import add_features, model_feature_columns
 from src.history import customer_history
+from src.preprocessing import split_feature_columns
 from test_cleaning import purchases as example_purchases
 
 
@@ -80,6 +81,15 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(together.loc[1, "purchases_per_year"], 0.0)       # first purchase
         self.assertTrue(np.isnan(together.loc[1, "discount_rate"]))       # division by zero becomes missing
         self.assertEqual(together.loc[0, "years_as_customer"], 5)
+
+    def test_targets_and_identifiers_are_never_features(self):
+        purchases = example_purchases().assign(spend_recovered=False, document_series="2",
+                                               commercial_zone="Zone 4", payment_type="3")
+        numeric, categorical = model_feature_columns(*split_feature_columns(purchases, self.config), self.config)
+        not_features = {"repeat_purchase_90d", "spend_next_90d", "ID", "customer_id", "purchase_date",
+                        "spend_recovered", "document_series", "commercial_zone"}
+        self.assertFalse(not_features & set(numeric + categorical))
+        self.assertIn("payment_type", categorical)
 
 
 if __name__ == "__main__":

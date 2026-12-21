@@ -47,14 +47,14 @@ validation:
 classification:
   threshold: 0.5
 
-# Learned step between preprocessing and the model (week 8): keeps the features that at least
+# Learned step between preprocessing and the model: keeps the features that at least
 # min_votes of three models (random forest, gradient boosting, L1 logistic regression) choose.
 feature_selection:
   min_votes: 2
   search_space:                                     # tuned together with each model; 0 keeps every feature
     select__min_votes: {type: int, low: 0, high: 3}
 
-# Hyperparameter tuning with Optuna (week 5), on the temporal folds, maximising the ROC-AUC
+# Hyperparameter tuning with Optuna, on the temporal folds, maximising the ROC-AUC
 tuning:
   n_trials: 30
   metric: roc_auc

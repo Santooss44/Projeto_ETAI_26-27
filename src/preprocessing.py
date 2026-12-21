@@ -27,7 +27,7 @@ def split_feature_columns(df, config):
 
 def numeric_imputer(strategy, seed):
     """
-    Numeric imputers of week 10. "iterative" is MICE with one completed dataset; "random_forest"
+    Numeric imputers. "iterative" is MICE with one completed dataset; "random_forest"
     is the missForest idea (each column predicted from the others by a random forest). None of
     them uses the target, so they also run on new purchases.
     """
@@ -82,7 +82,7 @@ def build_preprocessor(numeric, categorical, config, scale=False, imputer="media
 
 class AnomalyScore(TransformerMixin, BaseEstimator):
     """
-    Week 11. Appends one column, `anomaly_score`, to the preprocessed features: how unusual each
+    Appends one column, `anomaly_score`, to the preprocessed features: how unusual each
     row is compared with the training rows (higher = more unusual). `method` is
     "isolation_forest" or "lof". The detector is fitted on the training rows only and then
     scores any rows, so it runs unchanged in validation and on new purchases.

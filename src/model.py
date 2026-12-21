@@ -1,6 +1,6 @@
 """
 Model construction: the algorithms compared in notebook 03, the feature-selection step
-(`VoteSelector`, week 8) and the whole pipeline (new features, preprocessing, selection and
+(`VoteSelector`) and the whole pipeline (new features, preprocessing, selection and
 model as one estimator, so every learned step is fitted on the training rows of each fold).
 """
 import numpy as np
@@ -57,7 +57,7 @@ class VoteSelector(SelectorMixin, BaseEstimator):
     target for `task="regression"`) for features it doesn't shrink to zero.
     The reference is the column `noise_index` (random_noise, unrelated to the target by
     construction): it is the ruler and is never kept. Without it, the reference is the mean
-    importance (week 8).
+    importance.
     """
 
     def __init__(self, min_votes=2, noise_index=None, task="classification", random_state=None):

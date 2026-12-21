@@ -21,9 +21,9 @@ A regressão só é aplicada às compras que o classificador prevê como regress
 | `notebooks/02_classification.ipynb` | Validação temporal, modelos de base, verificações de fuga de informação, pré-processamento e feature engineering |
 | `notebooks/03_tuning.ipynb` | Seleção de variáveis, afinação dos sete algoritmos de classificação e limiar de decisão |
 | `notebooks/04_regression.ipynb` | Regressão do gasto: alvo, escala do alvo, cinco algoritmos, seleção, afinação, modelo final e coerência com a classificação |
-| `notebooks/05_explainability.ipynb` | SHAP e LIME dos dois modelos, erros por tipo de cliente e calibração |
+| `notebooks/05_explainability.ipynb` | SHAP e LIME dos dois modelos; objetivo extra: erros por tipo de cliente e calibração (secção 4) |
 | `notebooks/06_final_evaluation.ipynb` | Avaliação final no último período, reservado durante a afinação |
-| `tests/` | Testes unitários (limpeza, validação temporal, variáveis, histórico da interface e previsões) |
+| `tests/` | Testes unitários (limpeza, validação temporal, variáveis, ausência de fuga de informação, histórico da interface e previsões) |
 | `src/` | Código da solução (limpeza, variáveis, pré-processamento, modelos, validação, afinação, explicabilidade) |
 | `main.py` | Treino dos dois modelos finais, dos dados originais aos modelos gravados |
 | `predict.py` | Previsão em lote (por omissão, `test.csv`) |

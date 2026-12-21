@@ -56,6 +56,10 @@ class CleaningTests(unittest.TestCase):
         for i in self.raw.index:
             pd.testing.assert_frame_equal(cleaned.loc[[i]], clean_purchases(self.raw.loc[[i]], self.config))
 
+    def test_cleaning_twice_changes_nothing(self):
+        cleaned = clean_purchases(self.raw, self.config)
+        pd.testing.assert_frame_equal(cleaned, clean_purchases(cleaned, self.config))
+
     def test_empty_rows_dropped_from_training_only(self):
         empty = pd.DataFrame({col: [np.nan] for col in self.raw.columns})
         empty[["ID", "customer_id", "repeat_purchase_90d"]] = [4, 7, 1]

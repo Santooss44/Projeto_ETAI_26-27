@@ -1,5 +1,5 @@
 """
-Comparison of two models scored on the same validation folds (week 7 of the course).
+Comparison of two models scored on the same validation folds.
 """
 import numpy as np
 from scipy import stats

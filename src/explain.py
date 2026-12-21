@@ -1,5 +1,5 @@
 """
-Explanations of the fitted models (week 13): permutation importance and SHAP for the model as
+Explanations of the fitted models: permutation importance and SHAP for the model as
 a whole, SHAP and LIME for one purchase. `task` is "classification" (probability of a return)
 or "regression" (spend in euros). The spend model is a line plus a correction pipeline
 (`LineWithCorrection`): its SHAP values are those of the correction plus one contribution for

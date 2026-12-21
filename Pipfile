@@ -4,19 +4,19 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-jupyter = "*"
-pandas = "*"
-numpy = "*"
-matplotlib = "*"
-seaborn = "*"
-scikit-learn = "*"
-ipykernel = "*"
-pyyaml = "*"
-joblib = "*"
-xgboost = "*"
-optuna = "*"
-shap = "*"
-lime = "*"
+jupyter = "==1.1.1"
+pandas = "==3.1.2"
+numpy = "==2.5.5"
+matplotlib = "==3.11.2"
+seaborn = "==0.13.2"
+scikit-learn = "==1.9.1"
+ipykernel = "==7.4.0"
+pyyaml = "==6.0.4"
+joblib = "==1.6.0"
+xgboost = "==3.4.1"
+optuna = "==5.1.0"
+shap = "==0.54.1"
+lime = "==0.2.0.1"
 
 [dev-packages]
 
