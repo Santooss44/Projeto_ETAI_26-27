@@ -51,7 +51,7 @@ def add_features(df, customers, config):
 
 
 def model_feature_columns(numeric, categorical, config):
-    """Feature lists of the model (decision 17): base columns minus the replaced ones, plus the new ones."""
+    """Feature lists of the model (decision 21): base columns minus the replaced ones, plus the new ones."""
     features = config["features"]
     numeric = [col for col in numeric if col not in features["replaced"]] + features["added_numeric"]
     categorical = categorical + features["added_categorical"]

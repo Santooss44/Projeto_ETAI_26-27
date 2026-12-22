@@ -226,7 +226,6 @@ __marimo__/
 .DS_Store
 
 # ETAI Project - Raw datasets
-/data/raw/
 
 # ETAI Project - Processed datasets
 /data/processed/
