@@ -28,7 +28,7 @@ customers:
 # Columns never used as features (decisions 1, 2, 3, 12 and 13)
 features:
   excluded: [ID, customer_id, purchase_date, document_series, commercial_zone, spend_recovered]
-  # Decision 17: history totals replaced by yearly rates; ratios and customer table added
+  # Decision 21: history totals replaced by yearly rates; ratios and customer table added
   replaced: [prior_purchase_count, prior_total_spend, customer_tenure_days]
   added_numeric: [purchases_per_year, spend_per_year, discount_rate, margin_rate,
                   value_vs_customer_mean, gap_vs_customer_mean, customer_since_year, years_as_customer]

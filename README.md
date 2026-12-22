@@ -32,7 +32,7 @@ No último período, avaliado uma única vez (notebook 06): AUC 0,811 e F1 0,785
 
 ## Conclusões
 
-O que mais prevê o regresso é a frequência de compra no último ano: com zero ou uma compra regressam 33% dos clientes e com mais de 13 regressam 98%. O modelo acrescenta mais informação nos clientes com 3 a 11 compras no último ano, onde o regresso é incerto e onde uma ação comercial pode fazer diferença. O gasto dos 90 dias seguintes acompanha sobretudo o gasto do último ano; como o erro cresce com o tamanho do cliente, a previsão do gasto deve ser lida como uma ordem de grandeza. As probabilidades estão calibradas e podem ser usadas como tal. A discussão completa está no notebook 05, secção 6.
+O que mais prevê o regresso é a frequência de compra no último ano: nas previsões de validação, regressam 27% dos clientes sem compras no último ano e 98% dos que compraram 12 ou mais vezes. O modelo acrescenta mais informação nos clientes com 3 a 11 compras no último ano, onde o regresso é incerto e onde uma ação comercial pode fazer diferença. O gasto dos 90 dias seguintes acompanha sobretudo o gasto do último ano; como o erro cresce com o tamanho do cliente, a previsão do gasto deve ser lida como uma ordem de grandeza. As probabilidades estão calibradas e podem ser usadas como tal. A discussão completa está no notebook 05, secção 6.
 
 ## Estrutura do projeto
 
